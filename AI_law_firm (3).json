@@ -1,0 +1,360 @@
+{
+  "name": "AI law firm",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Intake Form",
+        "formDescription": "Intake Form For Granville LLP",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full Name"
+            },
+            {
+              "fieldLabel": "Address"
+            },
+            {
+              "fieldLabel": "Email Address"
+            },
+            {
+              "fieldLabel": "Brief description of your legal problem"
+            },
+            {
+              "fieldLabel": "When did the issue occur/start?"
+            },
+            {
+              "fieldLabel": "Have you worked with another attorney on this issue?"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -280,
+        -220
+      ],
+      "id": "ee231414-e878-4459-b72c-c9a6536c0bf0",
+      "name": "Case Intake Form",
+      "webhookId": "8e6e5dd0-955d-46e5-b4ac-4cd93ff9d1f0"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json['Full Name'] }}{{ $json.Address }}{{ $json['Email Address'] }}{{ $json['Brief description of your legal problem'] }}{{ $json['When did the issue occur/start?'] }}{{ $json['Have you worked with another attorney on this issue?'] }}",
+        "options": {
+          "systemMessage": "=Based on the following client inquiry: {{ $json['Brief description of your legal problem'] }} , categorize this case into one of the following: 'Family Law', 'Personal Injury', 'Corporate Law'. Also, extract the client's full name and email. "
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        -100,
+        -220
+      ],
+      "id": "390adf9e-879e-4e7e-9cf1-1378f097c668",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        -100,
+        -60
+      ],
+      "id": "b10cc25b-ddce-4501-9571-77f7f74aa47e",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "eI1Zgn68hEFpNDlC",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.caseType }}",
+                    "rightValue": "Family Law",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    },
+                    "id": "e74387b4-64bd-45c0-a2df-6dc7f3e39ff5"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "78c25393-a7ef-4d16-8ce6-ab73c8a47080",
+                    "leftValue": "={{ $json.caseType }}",
+                    "rightValue": "Personal Injury",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c028dff9-4945-4d8c-971b-5cf2310bf687",
+                    "leftValue": "={{ $json.caseType }}",
+                    "rightValue": "Corporate law",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -140,
+        120
+      ],
+      "id": "d7c28836-4050-49f0-8e1b-efbbd0162f74",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const message = $json.output;\n\nconst categoryMatch = message.match(/Category:\\s*(.+)/i);\nlet caseType = categoryMatch ? categoryMatch[1].trim() : null;\n\nreturn {\n  json: {\n    ...$json,\n    caseType,\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -300,
+        120
+      ],
+      "id": "89002bd1-4bc1-4255-a3b6-e8ed1186d782",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $('Case Intake Form').item.json['Full Name'] }} - {{ $json.caseType }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        120,
+        0
+      ],
+      "id": "36b914a2-bae5-441f-a04e-b1b78fafc5d6",
+      "name": "Family Law",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RlGczRjr4XhhoFeR",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        120,
+        160
+      ],
+      "id": "35947dc5-b24f-4e59-b2a7-09847fcf4a59",
+      "name": "Personal Injury",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RlGczRjr4XhhoFeR",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        120,
+        320
+      ],
+      "id": "342a716f-b497-402a-9511-260de288b8a1",
+      "name": "Corporate Law",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RlGczRjr4XhhoFeR",
+          "name": "Google Drive account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Case Intake Form": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Family Law",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Personal Injury",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Corporate Law",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "9e61534e-0377-48dd-8d67-d97d32e4e18e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "49d65fd071f67ece67cd646efe101146f4f3b7964032e906393195293b52ab4e"
+  },
+  "id": "yHsIaSyl1xOwKrm7",
+  "tags": []
+}
